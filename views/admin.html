@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Administrativo - Saiko Land</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        :root {
+            --pink-accent: #ff6b9d;
+            --text-gray: #a1a1a6;
+        }
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid #333;
+            margin-bottom: 40px;
+        }
+        .admin-container { max-width: 1000px; margin: 0 auto; padding: 20px; }
+        .form-card {
+            background: var(--bg-card);
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 40px;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .full-width { grid-column: span 2; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; color: var(--text-gray); }
+        input, textarea, select {
+            width: 100%;
+            padding: 12px;
+            background: #222;
+            border: 1px solid #444;
+            color: white;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: var(--pink-accent);
+            box-shadow: 0 0 0 3px rgba(255, 107, 157, 0.1);
+        }
+
+        input[type="file"] {
+            padding: 10px;
+            background: #1a1a1a;
+            border: 2px dashed #444;
+            cursor: pointer;
+        }
+
+        input[type="file"]:hover {
+            border-color: var(--pink-accent);
+            background: #222;
+        }
+        .btn-save {
+            background: var(--primary-color);
+            color: gray;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .links-list { margin-top: 40px; }
+        .link-item {
+            display: flex;
+            align-items: center;
+            background: var(--bg-card);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            gap: 20px;
+        }
+        .link-item img { width: 60px; height: 60px; border-radius: 5px; object-fit: cover; }
+        .link-info { flex: 1; }
+        .link-actions { display: flex; gap: 10px; }
+        .btn-edit { background: #3498db; color: white; border: none; padding: 5px 15px; border-radius: 4px; cursor: pointer; }
+        .btn-delete { background: #e74c3c; color: white; border: none; padding: 5px 15px; border-radius: 4px; cursor: pointer; }
+        .btn-logout { color: var(--text-gray); text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="admin-container">
+        <div class="admin-header">
+            <h2 style="color: var(--primary-color);">Saiko Land Admin</h2>
+            <a href="/api/logout" class="btn-logout">Sair</a>
+        </div>
+
+        <div class="form-card">
+            <h3 id="form-title" style="margin-bottom: 20px;">Adicionar Novo Link</h3>
+            <form id="link-form">
+                <input type="hidden" id="link-id">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Nome</label>
+                        <input type="text" id="nome" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Categoria</label>
+                        <input type="text" id="categoria" required>
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Descrição</label>
+                        <textarea id="descricao" rows="2" required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>URL</label>
+                        <input type="url" id="url" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Imagem (Upload)</label>
+                        <input type="file" id="imagem-file" accept="image/*">
+                        <input type="hidden" id="imagem-path">
+                    </div>
+                    <div class="form-group">
+                        <label>Destaque</label>
+                        <select id="destaque">
+                            <option value="false">Não</option>
+                            <option value="true">Sim</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn-save">Salvar Link</button>
+                <button type="button" id="btn-cancel" style="display:none; background:#555; color:white; border:none; padding:12px 30px; border-radius:5px; cursor:pointer; margin-left:10px;">Cancelar</button>
+            </form>
+        </div>
+
+        <div class="links-list">
+            <h3>Links Cadastrados</h3>
+            <div id="admin-links-grid" style="margin-top:20px;">
+                <!-- Lista de links via JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const linkForm = document.getElementById('link-form');
+        const linksGrid = document.getElementById('admin-links-grid');
+        const formTitle = document.getElementById('form-title');
+        const btnCancel = document.getElementById('btn-cancel');
+
+        const loadAdminLinks = async () => {
+            const response = await fetch('/api/links');
+            const links = await response.json();
+            linksGrid.innerHTML = links.map(link => `
+                <div class="link-item">
+                    <img src="${link.imagem || 'https://via.placeholder.com/60'}" alt="">
+                    <div class="link-info">
+                        <strong>${link.nome}</strong> ${link.destaque ? '<span style="color:var(--primary-color); font-size:0.8rem;">(Destaque)</span>' : ''}<br>
+                        <small style="color:var(--text-gray)">${link.categoria}</small>
+                    </div>
+                    <div class="link-actions">
+                        <button class="btn-edit" onclick="editLink(${link.id})">Editar</button>
+                        <button class="btn-delete" onclick="deleteLink(${link.id})">Excluir</button>
+                    </div>
+                </div>
+            `).join('');
+        };
+
+        linkForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('link-id').value;
+            const fileInput = document.getElementById('imagem-file');
+            let imagePath = document.getElementById('imagem-path').value;
+
+            // Se houver novo arquivo, faz upload primeiro
+            if (fileInput.files.length > 0) {
+                const formData = new FormData();
+                formData.append('imagem', fileInput.files[0]);
+                const uploadRes = await fetch('/api/upload', { method: 'POST', body: formData });
+                const uploadData = await uploadRes.json();
+                imagePath = uploadData.filePath;
+            }
+
+            const linkData = {
+                nome: document.getElementById('nome').value,
+                categoria: document.getElementById('categoria').value,
+                descricao: document.getElementById('descricao').value,
+                url: document.getElementById('url').value,
+                imagem: imagePath,
+                destaque: document.getElementById('destaque').value === 'true'
+            };
+
+            const method = id ? 'PUT' : 'POST';
+            const url = id ? `/api/links/${id}` : '/api/links';
+
+            await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(linkData)
+            });
+
+            resetForm();
+            loadAdminLinks();
+        });
+
+        const editLink = async (id) => {
+            const response = await fetch('/api/links');
+            const links = await response.json();
+            const link = links.find(l => l.id === id);
+
+            document.getElementById('link-id').value = link.id;
+            document.getElementById('nome').value = link.nome;
+            document.getElementById('categoria').value = link.categoria;
+            document.getElementById('descricao').value = link.descricao;
+            document.getElementById('url').value = link.url;
+            document.getElementById('imagem-path').value = link.imagem;
+            document.getElementById('destaque').value = link.destaque.toString();
+
+            formTitle.textContent = 'Editar Link';
+            btnCancel.style.display = 'inline-block';
+            window.scrollTo(0, 0);
+        };
+
+        const deleteLink = async (id) => {
+            if (confirm('Deseja realmente excluir este link?')) {
+                await fetch(`/api/links/${id}`, { method: 'DELETE' });
+                loadAdminLinks();
+            }
+        };
+
+        const resetForm = () => {
+            linkForm.reset();
+            document.getElementById('link-id').value = '';
+            document.getElementById('imagem-path').value = '';
+            formTitle.textContent = 'Adicionar Novo Link';
+            btnCancel.style.display = 'none';
+        };
+
+        btnCancel.onclick = resetForm;
+        loadAdminLinks();
+    </script>
+</body>
+</html>
